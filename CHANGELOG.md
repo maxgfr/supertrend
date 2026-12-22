@@ -1,21 +1,21 @@
-## [1.1.1](https://github.com/[secure]/[secure]/compare/v1.1.0...v1.1.1) (2026-12-22)
+## [1.1.1](https://github.com/maxgfr/supertrend/compare/v1.1.0...v1.1.1) (2026-12-22)
 
 
 ### Bug Fixes
 
-* refuse a wrong period, multiplier or price ([ae99481](https://github.com/[secure]/[secure]/commit/ae994818069b4d80bf9ddc7e7d8c7a39e398dc31))
+* refuse a wrong period, multiplier or price ([ae99481](https://github.com/maxgfr/supertrend/commit/ae994818069b4d80bf9ddc7e7d8c7a39e398dc31))
 
-# [1.1.0](https://github.com/[secure]/[secure]/compare/v1.0.3...v1.1.0) (2026-12-22)
+# [1.1.0](https://github.com/maxgfr/supertrend/compare/v1.0.3...v1.1.0) (2026-12-22)
 
 
 ### Bug Fixes
 
-* let TypeScript callers use the default period and multiplier ([f7a2dc7](https://github.com/[secure]/[secure]/commit/f7a2dc76bf1a1e0b0e8be51455709383744b6e93))
+* let TypeScript callers use the default period and multiplier ([f7a2dc7](https://github.com/maxgfr/supertrend/commit/f7a2dc76bf1a1e0b0e8be51455709383744b6e93))
 
 
 ### Features
 
-* add [secure]Details with the direction and both bands ([79532c3](https://github.com/[secure]/[secure]/commit/79532c30b0c1696cb529f343164e62808e83f047))
+* add supertrendDetails with the direction and both bands ([79532c3](https://github.com/maxgfr/supertrend/commit/79532c30b0c1696cb529f343164e62808e83f047))
 
 ## [1.0.1](https://github.com/maxgfr/supertrend/compare/v1.0.0...v1.0.1) (2024-04-20)
 

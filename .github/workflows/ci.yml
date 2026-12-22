@@ -39,8 +39,15 @@ jobs:
           test -f "node_modules/$name/build/index.d.ts"
           node --input-type=module -e "
             import { createRequire } from 'node:module';
-            const names = Object.keys(createRequire(import.meta.url)('$name'));
+            // What the README promises
+            const names = [
+              'supertrend',
+              'supertrendDetails',
+            ];
+            const cjs = createRequire(import.meta.url)('$name');
             const esm = await import('$name');
-            if (!names.length || names.some((key) => !(key in esm))) process.exit(1);
+            const missing = names.filter((key) =>
+              [cjs, esm].some((module) => typeof module[key] !== 'function'));
+            if (missing.length) throw new Error('Not exported: ' + missing);
             console.log('CommonJS and ESM both export', names);
           "
