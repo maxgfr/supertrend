@@ -1,4 +1,4 @@
-import { supertrend } from "../supertrend";
+import { supertrend, supertrendDetails } from "../supertrend";
 import data from './mocks/data.json';
 
 describe("supertrend", () => {
@@ -38,5 +38,40 @@ describe("supertrend", () => {
     expect(supertrend({ initialArray, period: 2, multiplier: 0.375 })).toEqual([
       0, 13.75, 13.25, 14.25, 14.75, 13.75, 12.75, 11.75,
     ]);
+  });
+});
+
+describe("supertrendDetails", () => {
+  const points = supertrendDetails({ initialArray: data });
+
+  it("should have the same line as supertrend", () => {
+    expect(points.map((point) => point.value)).toEqual(
+      supertrend({ initialArray: data }),
+    );
+  });
+
+  it("should put the line on the band of the trend", () => {
+    // The first value is always 0
+    points.slice(1).forEach(({ value, direction, upperBand, lowerBand }) => {
+      expect(value).toBe(direction === "up" ? lowerBand : upperBand);
+    });
+  });
+
+  it("should change direction where the reference does", () => {
+    // Computed apart, with exact Wilder smoothing and TradingView's definition
+    const flips = points
+      .map((_, i) => i)
+      .filter((i) => i > 0 && points[i].direction !== points[i - 1].direction);
+    expect(flips).toHaveLength(48);
+    expect(flips.slice(0, 6)).toEqual([78, 108, 121, 164, 203, 217]);
+    expect(flips.slice(-3)).toEqual([2075, 2094, 2100]);
+    expect(points[78].value).toBeCloseTo(1913.8597028333297, 8);
+    expect(points[108].value).toBeCloseTo(2766.9958523723863, 8);
+    expect(points[2134].value).toBeCloseTo(2923.7321810382755, 8);
+    expect(points[2134].direction).toBe("down");
+  });
+
+  it("should return nothing without enough candles", () => {
+    expect(supertrendDetails({ initialArray: data.slice(0, 10) })).toEqual([]);
   });
 });

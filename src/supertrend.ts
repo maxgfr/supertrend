@@ -10,9 +10,22 @@ export type SupertrendProps = {
   multiplier?: number,
 }
 
-export function supertrend(
+export type SupertrendPoint = {
+  /** The Supertrend line: the lower band in an upward trend, the upper band otherwise */
+  value: number,
+  /** `up` when the line is a support, `down` when it is a resistance */
+  direction: 'up' | 'down',
+  upperBand: number,
+  lowerBand: number,
+}
+
+export function supertrend(props: SupertrendProps): Array<number> {
+  return supertrendDetails(props).map((point) => point.value);
+}
+
+export function supertrendDetails(
   { initialArray, period = 10, multiplier = 3 }: SupertrendProps
-): Array<number> {
+): Array<SupertrendPoint> {
   const v = {
     high: [] as number[],
     low: [] as number[],
@@ -64,10 +77,11 @@ export function supertrend(
     previousFinalLowerBand = finalLowerBand[i];
   }
 
-  const superTrend = [];
+  const points: Array<SupertrendPoint> = [];
   let previousSuperTrend = 0;
   for (let i = 0; i < r.length; i++) {
     let nowSuperTrend = 0;
+    let direction: SupertrendPoint['direction'] = 'down';
     if (
       previousSuperTrend == finalUpperBand[i - 1] &&
       r[i].close <= finalUpperBand[i]
@@ -78,20 +92,27 @@ export function supertrend(
       r[i].close > finalUpperBand[i]
     ) {
       nowSuperTrend = finalLowerBand[i];
+      direction = 'up';
     } else if (
       previousSuperTrend == finalLowerBand[i - 1] &&
       r[i].close >= finalLowerBand[i]
     ) {
       nowSuperTrend = finalLowerBand[i];
+      direction = 'up';
     } else if (
       previousSuperTrend == finalLowerBand[i - 1] &&
       r[i].close < finalLowerBand[i]
     ) {
       nowSuperTrend = finalUpperBand[i];
     }
-    superTrend.push(nowSuperTrend);
-    previousSuperTrend = superTrend[i];
+    points.push({
+      value: nowSuperTrend,
+      direction,
+      upperBand: finalUpperBand[i],
+      lowerBand: finalLowerBand[i],
+    });
+    previousSuperTrend = nowSuperTrend;
   }
 
-  return superTrend;
+  return points;
 }
