@@ -1,3 +1,10 @@
+## [1.1.1](https://github.com/[secure]/[secure]/compare/v1.1.0...v1.1.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* refuse a wrong period, multiplier or price ([ae99481](https://github.com/[secure]/[secure]/commit/ae994818069b4d80bf9ddc7e7d8c7a39e398dc31))
+
 # [1.1.0](https://github.com/[secure]/[secure]/compare/v1.0.3...v1.1.0) (2026-12-22)
 
 
