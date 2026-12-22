@@ -25,6 +25,8 @@ supertrend({
 
 The result has one value per candle, starting after the first `period` candles, and its first value is always `0`. A value below the close is a support (upward trend), a value above it is a resistance (downward trend).
 
+It throws when `period` is not a positive integer, `multiplier` is negative, or a price is not a finite number. Exchanges often send prices as text: convert them with `Number` first.
+
 The ATR uses Wilder's smoothing. The bands need a few candles to settle, so give more history than the values you need.
 
 ### Direction and bands

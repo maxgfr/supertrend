@@ -26,6 +26,20 @@ export function supertrend(props: SupertrendProps): Array<number> {
 export function supertrendDetails(
   { initialArray, period = 10, multiplier = 3 }: SupertrendProps
 ): Array<SupertrendPoint> {
+  if (!Number.isInteger(period) || period < 1) {
+    throw new RangeError('period must be a positive integer');
+  }
+  if (!Number.isFinite(multiplier) || multiplier < 0) {
+    throw new RangeError('multiplier must be a non-negative number');
+  }
+  initialArray.forEach((candle, i) => {
+    for (const key of ['high', 'low', 'close'] as const) {
+      if (!Number.isFinite(candle[key])) {
+        throw new TypeError(`initialArray[${i}].${key} must be a finite number`);
+      }
+    }
+  });
+
   const v = {
     high: [] as number[],
     low: [] as number[],

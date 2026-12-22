@@ -75,3 +75,30 @@ describe("supertrendDetails", () => {
     expect(supertrendDetails({ initialArray: data.slice(0, 10) })).toEqual([]);
   });
 });
+
+describe("invalid input", () => {
+  const candle = { high: 2, low: 0, close: 1 };
+  const candles = Array.from({ length: 14 }, () => candle);
+
+  it.each([0, -1, 1.5, NaN])("should refuse a period of %s", (period) => {
+    expect(() => supertrend({ initialArray: candles, period })).toThrow(
+      new RangeError("period must be a positive integer"),
+    );
+  });
+
+  it.each([-1, NaN, Infinity])("should refuse a multiplier of %s", (multiplier) => {
+    expect(() => supertrend({ initialArray: candles, multiplier })).toThrow(
+      new RangeError("multiplier must be a non-negative number"),
+    );
+  });
+
+  it("should refuse prices that are not numbers, such as the strings of an exchange", () => {
+    const text = { high: "2", low: "0", close: "1" } as unknown as typeof candle;
+    expect(() => supertrend({ initialArray: [candle, text] })).toThrow(
+      new TypeError("initialArray[1].high must be a finite number"),
+    );
+    expect(() =>
+      supertrendDetails({ initialArray: [{ ...candle, close: NaN }] }),
+    ).toThrow(new TypeError("initialArray[0].close must be a finite number"));
+  });
+});
