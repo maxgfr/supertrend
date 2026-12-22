@@ -6,8 +6,8 @@ export type SupertrendProps = {
     low: number;
     close: number;
   }>,
-  period: number,
-  multiplier: number,
+  period?: number,
+  multiplier?: number,
 }
 
 export function supertrend(
