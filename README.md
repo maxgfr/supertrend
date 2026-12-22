@@ -27,6 +27,8 @@ The result has one value per candle, starting after the first `period` candles, 
 
 It throws when `period` is not a positive integer, `multiplier` is negative, or a price is not a finite number. Exchanges often send prices as text: convert them with `Number` first.
 
+The result is empty when there are not more candles than `period`.
+
 The ATR uses Wilder's smoothing. The bands need a few candles to settle, so give more history than the values you need.
 
 ### Direction and bands

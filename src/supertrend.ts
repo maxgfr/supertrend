@@ -20,113 +20,98 @@ export type SupertrendPoint = {
 }
 
 export function supertrend(props: SupertrendProps): Array<number> {
-  return supertrendDetails(props).map((point) => point.value);
+  const values: Array<number> = [];
+  forEachPoint(props, (value) => values.push(value));
+  return values;
 }
 
-export function supertrendDetails(
-  { initialArray, period = 10, multiplier = 3 }: SupertrendProps
-): Array<SupertrendPoint> {
+export function supertrendDetails(props: SupertrendProps): Array<SupertrendPoint> {
+  const points: Array<SupertrendPoint> = [];
+  forEachPoint(props, (value, direction, upperBand, lowerBand) =>
+    points.push({ value, direction, upperBand, lowerBand })
+  );
+  return points;
+}
+
+// Gives the points one by one: a long history of plain values does not have to
+// hold an object for each of them in memory
+function forEachPoint(
+  { initialArray, period = 10, multiplier = 3 }: SupertrendProps,
+  visit: (
+    value: number,
+    direction: SupertrendPoint['direction'],
+    upperBand: number,
+    lowerBand: number
+  ) => void
+): void {
   if (!Number.isInteger(period) || period < 1) {
     throw new RangeError('period must be a positive integer');
   }
   if (!Number.isFinite(multiplier) || multiplier < 0) {
     throw new RangeError('multiplier must be a non-negative number');
   }
-  initialArray.forEach((candle, i) => {
+  let largest = 0;
+  for (let i = 0; i < initialArray.length; i++) {
     for (const key of ['high', 'low', 'close'] as const) {
-      if (!Number.isFinite(candle[key])) {
+      const price = initialArray[i]?.[key];
+      if (!Number.isFinite(price)) {
         throw new TypeError(`initialArray[${i}].${key} must be a finite number`);
       }
+      largest = Math.max(largest, Math.abs(price));
     }
-  });
-
-  const v = {
-    high: [] as number[],
-    low: [] as number[],
-    close: [] as number[],
-    period,
-  };
-  for (let i = 0; i < initialArray.length; i++) {
-    v.high.push(initialArray[i].high);
-    v.low.push(initialArray[i].low);
-    v.close.push(initialArray[i].close);
   }
-  const atr = ATR.calculate(v);
-
-  const r = [...initialArray];
-
-  for (let i = 0; i < period; i++) {
-    r.shift();
+  if (initialArray.length <= period) {
+    return;
   }
 
-  const basicUpperBand = [];
-  const basicLowerBand = [];
-  for (let i = 0; i < r.length; i++) {
-    basicUpperBand.push((r[i].high + r[i].low) / 2 + multiplier * atr[i]);
-    basicLowerBand.push((r[i].high + r[i].low) / 2 - multiplier * atr[i]);
-  }
+  // The bands are proportional to the prices. Near the largest double, a sum of
+  // prices or of ranges overflows: compute with smaller prices, exactly as a
+  // power of two only changes the exponent
+  const scale = largest > 2 ** 900 ? 2 ** -64 : 1;
+  const high = initialArray.map((candle) => candle.high * scale);
+  const low = initialArray.map((candle) => candle.low * scale);
+  const close = initialArray.map((candle) => candle.close * scale);
+  const atr = ATR.calculate({ high, low, close, period });
 
-  const finalUpperBand = [];
-  const finalLowerBand = [];
-  let previousFinalUpperBand = 0;
-  let previousFinalLowerBand = 0;
-  for (let i = 0; i < r.length; i++) {
-    if (
-      basicUpperBand[i] < previousFinalUpperBand ||
-      (r[i - 1] && r[i - 1].close > previousFinalUpperBand)
-    ) {
-      finalUpperBand.push(basicUpperBand[i]);
-    } else {
-      finalUpperBand.push(previousFinalUpperBand);
+  let direction: SupertrendPoint['direction'] = 'down';
+  let upperBand = 0;
+  let lowerBand = 0;
+  for (let i = period; i < close.length; i++) {
+    const middle = (high[i] + low[i]) / 2;
+    const distance = multiplier * atr[i - period];
+    const basicUpperBand = middle + distance;
+    const basicLowerBand = middle - distance;
+
+    if (i === period) {
+      // By convention, the first value and the first upper band are 0, and the
+      // first lower band is not under 0 unless the price is
+      lowerBand = close[i] < 0 ? basicLowerBand : Math.max(basicLowerBand, 0);
+      visit(0, direction, 0, lowerBand / scale);
+      continue;
     }
-    if (
-      basicLowerBand[i] > previousFinalLowerBand ||
-      (r[i - 1] && r[i - 1].close < previousFinalLowerBand)
-    ) {
-      finalLowerBand.push(basicLowerBand[i]);
-    } else {
-      finalLowerBand.push(previousFinalLowerBand);
-    }
-    previousFinalUpperBand = finalUpperBand[i];
-    previousFinalLowerBand = finalLowerBand[i];
-  }
 
-  const points: Array<SupertrendPoint> = [];
-  let previousSuperTrend = 0;
-  for (let i = 0; i < r.length; i++) {
-    let nowSuperTrend = 0;
-    let direction: SupertrendPoint['direction'] = 'down';
+    // The 0 of the first upper band is not a price: the second one replaces it
     if (
-      previousSuperTrend == finalUpperBand[i - 1] &&
-      r[i].close <= finalUpperBand[i]
+      i === period + 1 ||
+      basicUpperBand < upperBand ||
+      close[i - 1] > upperBand
     ) {
-      nowSuperTrend = finalUpperBand[i];
-    } else if (
-      previousSuperTrend == finalUpperBand[i - 1] &&
-      r[i].close > finalUpperBand[i]
-    ) {
-      nowSuperTrend = finalLowerBand[i];
+      upperBand = basicUpperBand;
+    }
+    if (basicLowerBand > lowerBand || close[i - 1] < lowerBand) {
+      lowerBand = basicLowerBand;
+    }
+
+    if (direction === 'down' && close[i] > upperBand) {
       direction = 'up';
-    } else if (
-      previousSuperTrend == finalLowerBand[i - 1] &&
-      r[i].close >= finalLowerBand[i]
-    ) {
-      nowSuperTrend = finalLowerBand[i];
-      direction = 'up';
-    } else if (
-      previousSuperTrend == finalLowerBand[i - 1] &&
-      r[i].close < finalLowerBand[i]
-    ) {
-      nowSuperTrend = finalUpperBand[i];
+    } else if (direction === 'up' && close[i] < lowerBand) {
+      direction = 'down';
     }
-    points.push({
-      value: nowSuperTrend,
+    visit(
+      (direction === 'up' ? lowerBand : upperBand) / scale,
       direction,
-      upperBand: finalUpperBand[i],
-      lowerBand: finalLowerBand[i],
-    });
-    previousSuperTrend = nowSuperTrend;
+      upperBand / scale,
+      lowerBand / scale
+    );
   }
-
-  return points;
 }

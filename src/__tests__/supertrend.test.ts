@@ -1,5 +1,27 @@
+import { transformFileSync } from "@swc/core";
+import { execFileSync } from "child_process";
 import { supertrend, supertrendDetails } from "../supertrend";
 import data from './mocks/data.json';
+
+const toCandles = (closes: number[], spread = 1) =>
+  closes.map((close) => ({ high: close + spread, low: close - spread, close }));
+
+/**
+ * Runs code on the `exports` of the library with little memory and time, in a
+ * process of its own: NODE_OPTIONS would replace the memory limit of a worker.
+ */
+function runWithLimits(code: string): unknown {
+  const source = `${transformFileSync("src/supertrend.ts").code}
+    console.log(JSON.stringify(${code}));`;
+  const limits = ["--max-old-space-size=26", "--max-semi-space-size=1"];
+  const output = execFileSync(process.execPath, [...limits, "-e", source], {
+    env: { ...process.env, NODE_OPTIONS: "" },
+    stdio: "pipe",
+    timeout: 4000,
+    killSignal: "SIGKILL",
+  });
+  return JSON.parse(output.toString());
+}
 
 describe("supertrend", () => {
 
@@ -41,7 +63,101 @@ describe("supertrend", () => {
   });
 });
 
+describe("limits", () => {
+  it("should not hold more than the values of a long history in memory", () => {
+    const code = "exports.supertrend({ initialArray: new Array(300000).fill({ high: 11, low: 9, close: 10 }) }).length";
+    expect(runWithLimits(code)).toBe(299990);
+  });
+
+  it("should return at once when the period is longer than the history", () => {
+    // With a time limit, as this once never ended
+    const candles = "new Array(50).fill({ high: 11, low: 9, close: 10 })";
+    for (const input of ["[], period: 1e20", `${candles}, period: ${Number.MAX_VALUE}`]) {
+      const code = `exports.supertrend({ initialArray: ${input} })`;
+      expect(runWithLimits(code)).toEqual([]);
+    }
+  });
+
+  it("should not overflow when the bands are finite", () => {
+    // Exact values: the middle is 9.5e307, the average range 1e307
+    const candle = { high: 1e308, low: 9e307, close: 9.5e307 };
+    const initialArray = new Array(4).fill(candle);
+    const [first, second] = supertrendDetails({ initialArray, period: 2, multiplier: 1 });
+    expect(first).toMatchObject({ value: 0, upperBand: 0 });
+    expect(first.lowerBand / 8.5e307).toBeCloseTo(1, 14);
+    expect(second.value / 1.05e308).toBeCloseTo(1, 14);
+    // The sum of ten ranges overflows too, not their average
+    const wide = new Array(20).fill({ high: 1.2e308, low: 1e307, close: 5e307 });
+    const points = supertrendDetails({ initialArray: wide, multiplier: 0.5 });
+    expect(points[9].upperBand / 1.2e308).toBeCloseTo(1, 14);
+    expect(points[9].lowerBand / 1e307).toBeCloseTo(1, 14);
+  });
+
+  it("should be proportional to the prices from the smallest to the largest", () => {
+    const expected = supertrendDetails({ initialArray: data });
+    // Powers of two: the results only change by their exponent
+    [2 ** -900, 2 ** -40, 2 ** 40, 2 ** 895, 2 ** 1000].forEach((unit) => {
+      const initialArray = data.map(({ high, low, close }) => ({
+        high: high * unit,
+        low: low * unit,
+        close: close * unit,
+      }));
+      const points = supertrendDetails({ initialArray });
+      expect(points.map(({ value }) => value / unit)).toEqual(
+        expected.map(({ value }) => value),
+      );
+      expect(points.map(({ direction }) => direction)).toEqual(
+        expected.map(({ direction }) => direction),
+      );
+    });
+  });
+});
+
 describe("supertrendDetails", () => {
+  it("should keep the trend when both bands meet", () => {
+    // Both bands are 14 at the close of 15, and the prices never fall
+    const initialArray = toCandles([10, 11, 12, 13, 14, 15, 16]);
+    expect(supertrendDetails({ initialArray, period: 2, multiplier: 0.5 })).toEqual([
+      { value: 0, direction: "down", upperBand: 0, lowerBand: 11 },
+      { value: 14, direction: "down", upperBand: 14, lowerBand: 12 },
+      { value: 14, direction: "down", upperBand: 14, lowerBand: 13 },
+      { value: 14, direction: "up", upperBand: 14, lowerBand: 14 },
+      { value: 15, direction: "up", upperBand: 17, lowerBand: 15 },
+    ]);
+  });
+
+  it("should start with 0 and a downward trend for negative prices too", () => {
+    const initialArray = toCandles([-1, -2, -3, -4, -5, -6]);
+    expect(supertrendDetails({ initialArray, period: 2, multiplier: 0.375 })).toEqual([
+      { value: 0, direction: "down", upperBand: 0, lowerBand: -3.75 },
+      { value: -3.25, direction: "down", upperBand: -3.25, lowerBand: -3.75 },
+      { value: -4.25, direction: "down", upperBand: -4.25, lowerBand: -5.75 },
+      { value: -5.25, direction: "down", upperBand: -5.25, lowerBand: -5.75 },
+    ]);
+  });
+
+  it("should follow negative prices like the same prices moved up", () => {
+    // Exact in floating point: whole prices, and a multiplier that is a power of two
+    const closes = Array.from({ length: 300 }, (_, i) =>
+      Math.round(100 * Math.sin(i / 9) + 40 * Math.sin(i * 1.7)),
+    );
+    const compute = (shift: number) =>
+      supertrendDetails({
+        initialArray: toCandles(closes.map((close) => close + shift), 8),
+        period: 1,
+        multiplier: 0.5,
+      }).slice(1);
+    expect(compute(-4096)).toEqual(
+      compute(4096).map(({ value, direction, upperBand, lowerBand }) => ({
+        value: value - 8192,
+        direction,
+        upperBand: upperBand - 8192,
+        lowerBand: lowerBand - 8192,
+      })),
+    );
+  });
+
+
   const points = supertrendDetails({ initialArray: data });
 
   it("should have the same line as supertrend", () => {
@@ -100,5 +216,11 @@ describe("invalid input", () => {
     expect(() =>
       supertrendDetails({ initialArray: [{ ...candle, close: NaN }] }),
     ).toThrow(new TypeError("initialArray[0].close must be a finite number"));
+    // A hole left by `delete`
+    const candlesWithHole = [candle, candle, candle];
+    delete candlesWithHole[1];
+    expect(() => supertrend({ initialArray: candlesWithHole })).toThrow(
+      new TypeError("initialArray[1].high must be a finite number"),
+    );
   });
 });
