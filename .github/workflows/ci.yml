@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24, 26]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: yarn
+      - name: Install
+        run: yarn install --frozen-lockfile
+      - name: Lint
+        run: yarn lint
+      - name: Test
+        run: yarn test
+      - name: Build
+        run: yarn build
+      - name: Check the packed package
+        run: |
+          name="$(node -p "require('./package.json').name")"
+          npm pack --pack-destination "$RUNNER_TEMP"
+          mkdir "$RUNNER_TEMP/consumer" && cd "$RUNNER_TEMP/consumer"
+          npm init --yes
+          npm install "$RUNNER_TEMP"/*.tgz
+          test -f "node_modules/$name/build/index.d.ts"
+          node --input-type=module -e "
+            import { createRequire } from 'node:module';
+            const names = Object.keys(createRequire(import.meta.url)('$name'));
+            const esm = await import('$name');
+            if (!names.length || names.some((key) => !(key in esm))) process.exit(1);
+            console.log('CommonJS and ESM both export', names);
+          "
