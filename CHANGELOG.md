@@ -1,3 +1,10 @@
+## [1.1.2](https://github.com/maxgfr/supertrend/compare/v1.1.1...v1.1.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* handle negative prices, a very long period and very large prices ([f284452](https://github.com/maxgfr/supertrend/commit/f284452345c3bcc1347c17a6e84e58ee4b71f041))
+
 ## [1.1.1](https://github.com/maxgfr/supertrend/compare/v1.1.0...v1.1.1) (2026-12-22)
 
 
