@@ -1,3 +1,10 @@
+## [1.1.3](https://github.com/maxgfr/supertrend/compare/v1.1.2...v1.1.3) (2026-12-24)
+
+
+### Bug Fixes
+
+* keep the trend when prices cross zero ([402894c](https://github.com/maxgfr/supertrend/commit/402894ce5d9bba1063fc27dfb8e283a02fbe94d2))
+
 ## [1.1.2](https://github.com/maxgfr/supertrend/compare/v1.1.1...v1.1.2) (2026-12-22)
 
 
