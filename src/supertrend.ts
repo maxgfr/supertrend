@@ -76,6 +76,10 @@ function forEachPoint(
   let direction: SupertrendPoint['direction'] = 'down';
   let upperBand = 0;
   let lowerBand = 0;
+  // A first lower band under 0 is shown as 0 until a band above 0 or a negative
+  // price comes. The prices are compared with the real one: with the 0, any price
+  // under it would turn the trend
+  let isFloored = false;
   for (let i = period; i < close.length; i++) {
     const middle = (high[i] + low[i]) / 2;
     const distance = multiplier * atr[i - period];
@@ -85,8 +89,9 @@ function forEachPoint(
     if (i === period) {
       // By convention, the first value and the first upper band are 0, and the
       // first lower band is not under 0 unless the price is
-      lowerBand = close[i] < 0 ? basicLowerBand : Math.max(basicLowerBand, 0);
-      visit(0, direction, 0, lowerBand / scale);
+      lowerBand = basicLowerBand;
+      isFloored = lowerBand < 0 && close[i] >= 0;
+      visit(0, direction, 0, isFloored ? 0 : lowerBand / scale);
       continue;
     }
 
@@ -107,11 +112,13 @@ function forEachPoint(
     } else if (direction === 'up' && close[i] < lowerBand) {
       direction = 'down';
     }
+    isFloored = isFloored && basicLowerBand <= 0 && close[i] >= 0;
+    const shownLowerBand = isFloored ? 0 : lowerBand;
     visit(
-      (direction === 'up' ? lowerBand : upperBand) / scale,
+      (direction === 'up' ? shownLowerBand : upperBand) / scale,
       direction,
       upperBand / scale,
-      lowerBand / scale
+      shownLowerBand / scale
     );
   }
 }

@@ -157,6 +157,24 @@ describe("supertrendDetails", () => {
     );
   });
 
+  it("should keep the trend when prices cross zero", () => {
+    const compute = (shift: number) =>
+      supertrendDetails({
+        initialArray: toCandles([1, 1, 1, 5, -1].map((close) => close + shift)),
+        period: 1,
+        multiplier: 1.5,
+      });
+    expect(compute(10)[3]).toEqual({
+      value: 8, direction: "up", upperBand: 19.5, lowerBand: 8,
+    });
+    expect(compute(0)).toEqual([
+      { value: 0, direction: "down", upperBand: 0, lowerBand: 0 },
+      { value: 4, direction: "down", upperBand: 4, lowerBand: 0 },
+      { value: 0, direction: "up", upperBand: 4, lowerBand: 0 },
+      // Not under the lower band, which was -2 behind the 0 shown so far
+      { value: -2, direction: "up", upperBand: 9.5, lowerBand: -2 },
+    ]);
+  });
 
   const points = supertrendDetails({ initialArray: data });
 
